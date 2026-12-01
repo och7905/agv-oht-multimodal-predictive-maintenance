@@ -6,6 +6,10 @@
 
 ## 1. 프로젝트 개요
 
+### 공모전 전략산업 연계 및 도메인 정의
+- **대전 전략산업 ABCDE+QR 연계**: **`R`(지능형 로봇: AGV/OHT)** · **`C/E`(반도체·이차전지 첨단 제조 공정)**
+- **설비 예지보전(Predictive Maintenance) 정의**: 출하 전 신규 생산품의 외관 불량을 검사하는 모델이 아니라, 스마트 팩토리에서 24시간 가동 중인 **물류 이송 설비(AGV/OHT) 자체의 열화·과열·탄화를 사전에 차단**하는 예지보전 AI 모델입니다.
+
 ### 개발 배경
 스마트 팩토리 및 반도체·이차전지 등 첨단 제조현장에서 핵심 물류를 담당하는 **AGV(Automated Guided Vehicle, 무인운반차)**와 **OHT(Overhead Hoist Transport, 천장주행이송장치)**는 24시간 연속 가동되는 특성상 제어기·구동부·배선의 열 누적 및 과전류 스파이크로 인한 **설비 탄화, 화재, 라인 비계획 정지(Downtime)** 위험에 상시 노출되어 있습니다.
 
@@ -36,11 +40,14 @@ flowchart LR
     B --> E["03_multimodal_fusion.ipynb<br/>120x160 .bin 열화상 복원"]
     C --> E
     E --> F["CNN(열화상) + MLP(정형)<br/>Late Fusion 멀티모달 모델"]
+    D --> G["2-Stage 하이브리드 현장 평가·관제<br/>(1단계 수치 단독 → 2단계 열화상+수치)"]
+    F --> G
 ```
 
 1. **데이터 파싱 ([`01_data_parsing.ipynb`](./01_data_parsing.ipynb))**: `Training` 및 `Validation` 하위 JSON 파일 일괄 추출 후 `train_sensor.csv`(99,476건), `valid_sensor.csv`(12,394건) 저장
 2. **EDA 및 정형 모델링 ([`02_eda_and_modeling.ipynb`](./02_eda_and_modeling.ipynb))**: 결측치 검증, 클래스 분포·센서 박스플롯·상관계수 분석, 도메인 파생변수 5종 및 원-핫 인코딩을 적용한 **24개 피처** 생성, ML 4종 + DNN 벤치마킹 및 XGBoost 오차행렬·XAI 변수 중요도 분석
 3. **열화상 복원 및 멀티모달 융합 ([`03_multimodal_fusion.ipynb`](./03_multimodal_fusion.ipynb))**: 라벨링(`TL`/`VL`)→원천(`TS`/`VS`) 경로 매핑 및 `.bin`(`.npy` 포맷) `120×160` 온도 배열 복원 검증 후, 균형 학습 8,000건(클래스별 2,000건)·검증 2,000건 대상 **CNN + MLP Late Fusion** 학습 및 평가
+4. **직관적 6단계 요약 및 2-Stage 적용**: ① 파싱·`.bin` 복원 → ② EDA·과전류(`274.60A`) 보존 → ③ 파생변수·원-핫·`Train-only` 스케일링 → ④ 정형 5종·XAI 검증(`XGBoost`) → ⑤ `CNN+MLP` 멀티모달 융합 → ⑥ **2-Stage 현장 평가**(1단계 `XGBoost` 수치 24피처 단독 상시 스캔 + 2단계 `CNN+MLP` 열화상 `120×160`+수치 24피처 동시 정밀 검증). *(상세 단계는 하단 `💡 한눈에 이해하는 프로젝트 6단계 핵심 흐름` 참고)*
 
 ---
 
@@ -67,7 +74,7 @@ flowchart LR
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **1. DecisionTree (Baseline)** | 정형 (24 피처) | 12,394건 | 0.9307 | 0.9199 | 0.9586 | 기준 모델 (`max_depth=10`) |
 | **2. RandomForest** | 정형 (24 피처) | 12,394건 | 0.9458 | 0.9377 | 0.9727 | 배깅 앙상블 (`n_estimators=100`) |
-| **3. XGBoost** | 정형 (24 피처) | 12,394건 | **0.9491** | **0.9392** | 0.9657 | **정형 최고 Acc/F1, 치명적 미탐 0건** |
+| **3. XGBoost** | 정형 (24 피처) | 12,394건 | **0.9491** | **0.9392** | 0.9657 | **정형 최고 Acc(94.91%)/F1(공식 벤치마크 대비 +20.25%p), 치명적 미탐 0건** |
 | **4. HistGradientBoosting (Balanced)** | 정형 (24 피처) | 12,394건 | 0.9478 | 0.9368 | 0.9737 | `class_weight='balanced'` 적용 |
 | **5. Deep Learning (DNN)** | 정형 (24 피처) | 12,394건 | 0.8749 | 0.8607 | **0.9939** | Danger Recall 최상, 정밀도 저하 |
 | **6. Multimodal Fusion (CNN + MLP)** | **열화상(120×160) + 정형(24)** | 2,000건 | 0.8890 | 0.8825 | **0.9877** | **8천건 균형 학습만으로 고재현율 달성** |
@@ -115,8 +122,10 @@ flowchart LR
 ├── 03_correlation_heatmap.png        # 13개 수치형 변수 Pearson 상관계수 히트맵
 ├── 04_model_xai_results.png          # XGBoost 오차행렬 및 Top 10 변수 중요도
 ├── 05_thermal_image_comparison.png   # 정상(44.66°C) vs 위험(95.75°C) 열화상 비교
-├── README.md                         # 프로젝트 요약 및 포트폴리오 문서
-├── PROJECT_REPORT.md                 # 공모전 제출 및 발표용 상세 기술 보고서
+├── README.md                                 # 프로젝트 요약 및 포트폴리오 문서
+├── PROJECT_REPORT.md                         # 공모전 제출 및 발표용 상세 기술 보고서
+├── AGV_OHT_예지보전_공모전_발표자료_final.pptx # 공모전 최종 발표 슬라이드 (11장, 16:9)
+├── .gitignore                                # 대용량 원본 데이터·캐시·임시파일 제외 설정
 │
 ├── [원본 데이터셋 - Git 업로드 제외]
 │   ├── Training/                     # 01.원천데이터(TS_*.zip 303개), 02.라벨링데이터(TL_*.zip 303개)
