@@ -117,6 +117,8 @@ flowchart LR
 ├── 01_data_parsing.ipynb             # AI-Hub 라벨링 JSON 일괄 파싱 및 CSV 생성
 ├── 02_eda_and_modeling.ipynb         # EDA, 도메인 파생변수(24피처), ML/DL 비교 및 XAI
 ├── 03_multimodal_fusion.ipynb        # .bin 열화상 복원 트러블슈팅 및 CNN+MLP 융합 모델
+├── xgboost_agv_oht_model.json        # [제출 모델 1] 정형 24피처 1위 XGBoost 가중치 (Acc 94.91%, 치명적 미탐 0건)
+├── multimodal_cnn_mlp_model.h5       # [제출 모델 2] 120×160 열화상 CNN + 24피처 MLP 융합 가중치 (Danger Recall 98.77%)
 ├── 01_class_distribution.png         # Train/Valid 클래스 분포 시각화
 ├── 02_sensor_boxplot.png             # 상태별 ir_temp_max, NTC, CT1 박스플롯
 ├── 03_correlation_heatmap.png        # 13개 수치형 변수 Pearson 상관계수 히트맵
@@ -124,7 +126,9 @@ flowchart LR
 ├── 05_thermal_image_comparison.png   # 정상(44.66°C) vs 위험(95.75°C) 열화상 비교
 ├── README.md                                 # 프로젝트 요약 및 포트폴리오 문서
 ├── PROJECT_REPORT.md                         # 공모전 제출 및 발표용 상세 기술 보고서
-├── AGV_OHT_예지보전_공모전_발표자료_final.pptx # 공모전 최종 발표 슬라이드 (11장, 16:9)
+├── 대전 전략사업 AI 공모전 제출.pdf          # 공모전 공식 양식 4페이지 이내 최종 결과보고서 (PDF)
+├── 결과보고서_최종제출용_오창현.docx         # 공모전 최종 결과보고서 원본 (DOCX)
+├── AGV_OHT_예지보전_공모전_발표자료_final.pptx # 공모전 최종 발표 슬라이드 (11장, 16:9, ABCDE+QR 연계)
 ├── .gitignore                                # 대용량 원본 데이터·캐시·임시파일 제외 설정
 │
 ├── [원본 데이터셋 - Git 업로드 제외]
@@ -133,6 +137,58 @@ flowchart LR
 │   ├── Other/                        # Other.zip (학습/검증 미사용)
 │   ├── train_sensor.csv              # 파싱된 학습용 정형 데이터 (99,476건)
 │   └── valid_sensor.csv              # 파싱된 검증용 정형 데이터 (12,394건)
+```
+
+### 최종 제출 산출물 및 모델 가중치 안내
+- **학습 완료 AI 모델 가중치 (2종)**
+  - `xgboost_agv_oht_model.json` (`3,778,020 bytes`): 정형 24피처 기반 1위 XGBoost 모델 가중치 (Valid 12,394건 Acc `94.91%`, Macro F1 `0.9392(+20.25%p)`, 치명적 미탐 `0건`)
+  - `multimodal_cnn_mlp_model.h5` (`499,928 bytes`): `120×160` 열화상 CNN + 24피처 MLP Late Fusion 모델 가중치 (노트북 기준 `Danger Recall 98.77%` / 재학습 검증 `98.15%`)
+- **공모전 최종 제출 문서 및 발표자료**
+  - `대전 전략사업 AI 공모전 제출.pdf` (편집 원본: `결과보고서_최종제출용_오창현.docx`): 공모전 공식 양식 4페이지 이내 최종 결과보고서
+  - `AGV_OHT_예지보전_공모전_발표자료_final.pptx`: 대전 전략산업 ABCDE+QR 연계 최종 발표자료 (11장, 16:9)
+
+### 빠른 시작: 저장된 모델 즉시 추론 (Quick Start / Inference)
+별도의 재학습 없이 저장된 가중치(`xgboost_agv_oht_model.json`, `multimodal_cnn_mlp_model.h5`)를 즉시 로드하여 추론 테스트를 수행할 수 있습니다.
+
+```python
+import numpy as np
+import pandas as pd
+import xgboost as xgb
+from sklearn.preprocessing import StandardScaler
+from tensorflow.keras.models import load_model
+
+# 1. 정형 24피처 생성 및 Train-only 스케일링 준비 (02_eda_and_modeling.ipynb 기준)
+def make_24_features(df, fit_cols=None):
+    data = df.drop(columns=["device_id", "img_name", "zip_path"], errors="ignore").copy()
+    data["temp_diff_ext"] = data["ir_temp_max"] - data["ex_temperature"]
+    data["temp_diff_ntc"] = data["ir_temp_max"] - data["NTC"]
+    data["CT_sum"] = data["CT1"] + data["CT2"] + data["CT3"] + data["CT4"]
+    data["CT_max"] = data[["CT1", "CT2", "CT3", "CT4"]].max(axis=1)
+    data["PM_ratio"] = data["PM2.5"] / (data["PM10"] + 1e-5)
+    cat_cols = data.select_dtypes(include=["object"]).columns.tolist()
+    data = pd.get_dummies(data, columns=cat_cols, drop_first=True)
+    X = data.drop("state", axis=1)
+    return X if fit_cols is None else X.reindex(columns=fit_cols, fill_value=0)
+
+train_df = pd.read_csv("train_sensor.csv")
+valid_df = pd.read_csv("valid_sensor.csv")
+X_tr = make_24_features(train_df)
+X_va = make_24_features(valid_df, fit_cols=X_tr.columns)
+
+scaler = StandardScaler().fit(X_tr)
+X_va_sc = scaler.transform(X_va)
+
+# 2. [Stage 1] XGBoost 가중치 로드 및 즉시 추론
+booster = xgb.Booster()
+booster.load_model("xgboost_agv_oht_model.json")
+xgb_preds = booster.predict(xgb.DMatrix(X_va_sc[:5])).argmax(axis=1)
+print("Stage 1 XGBoost 예측 상태(0~3):", xgb_preds)
+
+# 3. [Stage 2] CNN + MLP 멀티모달 가중치 로드 및 추론 (열화상 120×160 + 정형 24피처)
+mm_model = load_model("multimodal_cnn_mlp_model.h5")
+sample_thermal = np.zeros((5, 120, 160, 1), dtype=np.float32)  # 실제 추론 시 np.clip(arr, 0, 150)/150.0 입력
+mm_probs = mm_model.predict([sample_thermal, X_va_sc[:5]], verbose=0)
+print("Stage 2 CNN+MLP 예측 상태(0~3):", mm_probs.argmax(axis=1))
 ```
 
 > **데이터셋 제외 안내**: `Training/`, `Validation/`, `Other/` 폴더의 원천·라벨링 ZIP 파일 및 파싱된 대용량 CSV(`train_sensor.csv`, `valid_sensor.csv`)는 AI-Hub 데이터 이용 정책 및 용량 제한으로 인해 버전 관리 저장소에는 포함하지 않습니다. 재현 시 AI-Hub에서 데이터셋을 내려받아 프로젝트 루트에 배치한 뒤 `01_data_parsing.ipynb`부터 순차 실행하시기 바랍니다.
