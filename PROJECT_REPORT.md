@@ -1,7 +1,7 @@
 # 제조현장 이송장치(AGV/OHT) 열화 예지보전 멀티모달 AI 상세 기술 보고서
 
 > **문서 용도**: 공모전 제출용 상세 기술 분석 보고서 및 발표 대본 기반 문서  
-> **분석 및 연계 산출물**: `01_data_parsing.ipynb`, `02_eda_and_modeling.ipynb`, `03_multimodal_fusion.ipynb`, 시각화 5종(`.png`), 모델 가중치 2종(`xgboost_agv_oht_model.json`, `multimodal_cnn_mlp_model.h5`), 최종 결과보고서(`대전 전략사업 AI 공모전 제출.pdf` / `결과보고서_최종제출용_오창현.docx`), 최종 발표 자료(`AGV_OHT_예지보전_공모전_발표자료_final.pptx`)
+> **분석 및 연계 산출물**: `notebooks/`(`01_data_parsing.ipynb`, `02_eda_and_modeling.ipynb`, `03_multimodal_fusion.ipynb`), `figures/`(시각화 5종 `.png`), `models/`(`xgboost_agv_oht_model.json`, `multimodal_cnn_mlp_model.h5`), `docs/`(`대전 전략사업 AI 공모전 제출.pdf`, `결과보고서_최종제출용_오창현.docx`, `AGV_OHT_예지보전_공모전_발표자료_final.pptx`)
 
 ---
 
@@ -175,12 +175,12 @@ Input (120, 160, 1)                             Input (24,)
    - `Danger(3)` 확정 시 ① 설비 자동 감속·대피(Safety Interlock), ② 관제실 핫스팟 열화상 히트맵 및 주요 기여 변수(`temp_diff_ext`, `CT_max`) 리포트 팝업, ③ CMMS/MES 설비 보전 티켓 자동 발행을 원스톱으로 연계합니다.
 
 ### 5.3 최종 제출 산출물 및 모델 가중치 구성
-| 구분 | 파일명 | 크기 / 규격 | 핵심 역할 및 검증 성능 |
+| 구분 | 경로 / 파일명 | 크기 / 규격 | 핵심 역할 및 검증 성능 |
 | :--- | :--- | :---: | :--- |
-| **제출 모델 1** | `xgboost_agv_oht_model.json` | 3,778,020 bytes | 정형 24피처 기반 1위 XGBoost 가중치 (Valid Acc `94.91%`, Macro F1 `0.9392(+20.25%p)`, **치명적 미탐 0건**) |
-| **제출 모델 2** | `multimodal_cnn_mlp_model.h5` | 499,928 bytes | `120×160` 열화상 CNN + 24피처 MLP Late Fusion 가중치 (노트북 검증 `Danger Recall 98.77%` / 재학습 검증 `98.15%`) |
-| **최종 보고서** | `대전 전략사업 AI 공모전 제출.pdf` (`결과보고서_최종제출용_오창현.docx`) | 4p 이내 공식 양식 | 대전 전략산업 연계, 6단계 파이프라인, `[표 1]~[표 6]` 및 시각화 4종 수록 |
-| **발표 자료** | `AGV_OHT_예지보전_공모전_발표자료_final.pptx` | 11장 (16:9) | 대전 전략산업 ABCDE+QR 연계 공모전 최종 발표 슬라이드 |
+| **제출 모델 1** | `models/xgboost_agv_oht_model.json` | 3,778,020 bytes | 정형 24피처 기반 1위 XGBoost 가중치 (Valid Acc `94.91%`, Macro F1 `0.9392(+20.25%p)`, **치명적 미탐 0건**) |
+| **제출 모델 2** | `models/multimodal_cnn_mlp_model.h5` | 499,928 bytes | `120×160` 열화상 CNN + 24피처 MLP Late Fusion 가중치 (노트북 검증 `Danger Recall 98.77%` / 재학습 검증 `98.15%`) |
+| **최종 보고서** | `docs/대전 전략사업 AI 공모전 제출.pdf` (`docs/결과보고서_최종제출용_오창현.docx`) | 4p 이내 공식 양식 | 대전 전략산업 연계, 6단계 파이프라인, `[표 1]~[표 6]` 및 시각화 4종 수록 |
+| **발표 자료** | `docs/AGV_OHT_예지보전_공모전_발표자료_final.pptx` | 11장 (16:9) | 대전 전략산업 ABCDE+QR 연계 공모전 최종 발표 슬라이드 |
 
 
 ---

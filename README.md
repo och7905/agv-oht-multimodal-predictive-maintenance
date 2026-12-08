@@ -34,19 +34,19 @@
 
 ```mermaid
 flowchart LR
-    A["AI-Hub 원천/라벨링 ZIP<br/>(Training 606 / Valid 76)"] --> B["01_data_parsing.ipynb<br/>JSON 파싱 → 111,870건 CSV"]
-    B --> C["02_eda_and_modeling.ipynb<br/>EDA · 도메인 파생변수 5종 · 24피처"]
+    A["AI-Hub 원천/라벨링 ZIP<br/>(Training 606 / Valid 76)"] --> B["notebooks/01_data_parsing.ipynb<br/>JSON 파싱 → 111,870건 CSV"]
+    B --> C["notebooks/02_eda_and_modeling.ipynb<br/>EDA · 도메인 파생변수 5종 · 24피처"]
     C --> D["정형 ML/DL 5종 비교<br/>(DT, RF, XGBoost, HistGB, DNN) + XAI"]
-    B --> E["03_multimodal_fusion.ipynb<br/>120x160 .bin 열화상 복원"]
+    B --> E["notebooks/03_multimodal_fusion.ipynb<br/>120x160 .bin 열화상 복원"]
     C --> E
     E --> F["CNN(열화상) + MLP(정형)<br/>Late Fusion 멀티모달 모델"]
     D --> G["2-Stage 하이브리드 현장 평가·관제<br/>(1단계 수치 단독 → 2단계 열화상+수치)"]
     F --> G
 ```
 
-1. **데이터 파싱 ([`01_data_parsing.ipynb`](./01_data_parsing.ipynb))**: `Training` 및 `Validation` 하위 JSON 파일 일괄 추출 후 `train_sensor.csv`(99,476건), `valid_sensor.csv`(12,394건) 저장
-2. **EDA 및 정형 모델링 ([`02_eda_and_modeling.ipynb`](./02_eda_and_modeling.ipynb))**: 결측치 검증, 클래스 분포·센서 박스플롯·상관계수 분석, 도메인 파생변수 5종 및 원-핫 인코딩을 적용한 **24개 피처** 생성, ML 4종 + DNN 벤치마킹 및 XGBoost 오차행렬·XAI 변수 중요도 분석
-3. **열화상 복원 및 멀티모달 융합 ([`03_multimodal_fusion.ipynb`](./03_multimodal_fusion.ipynb))**: 라벨링(`TL`/`VL`)→원천(`TS`/`VS`) 경로 매핑 및 `.bin`(`.npy` 포맷) `120×160` 온도 배열 복원 검증 후, 균형 학습 8,000건(클래스별 2,000건)·검증 2,000건 대상 **CNN + MLP Late Fusion** 학습 및 평가
+1. **데이터 파싱 ([`notebooks/01_data_parsing.ipynb`](./notebooks/01_data_parsing.ipynb))**: `Training` 및 `Validation` 하위 JSON 파일 일괄 추출 후 `train_sensor.csv`(99,476건), `valid_sensor.csv`(12,394건) 저장
+2. **EDA 및 정형 모델링 ([`notebooks/02_eda_and_modeling.ipynb`](./notebooks/02_eda_and_modeling.ipynb))**: 결측치 검증, 클래스 분포·센서 박스플롯·상관계수 분석, 도메인 파생변수 5종 및 원-핫 인코딩을 적용한 **24개 피처** 생성, ML 4종 + DNN 벤치마킹 및 XGBoost 오차행렬·XAI 변수 중요도 분석
+3. **열화상 복원 및 멀티모달 융합 ([`notebooks/03_multimodal_fusion.ipynb`](./notebooks/03_multimodal_fusion.ipynb))**: 라벨링(`TL`/`VL`)→원천(`TS`/`VS`) 경로 매핑 및 `.bin`(`.npy` 포맷) `120×160` 온도 배열 복원 검증 후, 균형 학습 8,000건(클래스별 2,000건)·검증 2,000건 대상 **CNN + MLP Late Fusion** 학습 및 평가
 4. **직관적 6단계 요약 및 2-Stage 적용**: ① 파싱·`.bin` 복원 → ② EDA·과전류(`274.60A`) 보존 → ③ 파생변수·원-핫·`Train-only` 스케일링 → ④ 정형 5종·XAI 검증(`XGBoost`) → ⑤ `CNN+MLP` 멀티모달 융합 → ⑥ **2-Stage 현장 평가**(1단계 `XGBoost` 수치 24피처 단독 상시 스캔 + 2단계 `CNN+MLP` 열화상 `120×160`+수치 24피처 동시 정밀 검증). *(상세 단계는 하단 `💡 한눈에 이해하는 프로젝트 6단계 핵심 흐름` 참고)*
 
 ---
@@ -84,24 +84,24 @@ flowchart LR
 ## 5. 시각화 결과 갤러리
 
 ### 5-1. 타겟 클래스 불균형 분포
-![클래스 불균형 분포](./01_class_distribution.png)
+![클래스 불균형 분포](./figures/01_class_distribution.png)
 - **핵심 해석**: Train(99,476건)과 Validation(12,394건) 모두 `0:Normal`이 약 절반(49.54% / 45.53%)을 차지하는 반면, 실제 사고와 직결되는 `3:Danger`는 **약 7.7%**(Train 7.72%, Valid 7.99%)에 불과한 전형적인 불균형 데이터 구조를 보입니다.
 
 ### 5-2. 상태(State)별 핵심 센서 분포 비교
-![상태별 핵심 센서 박스플롯](./02_sensor_boxplot.png)
+![상태별 핵심 센서 박스플롯](./figures/02_sensor_boxplot.png)
 - **핵심 해석**: `ir_temp_max`(열화상 최고온도)와 `NTC`(내부온도)는 상태 등급이 `0 → 3`으로 악화됨에 따라 분포 자체가 명확히 우상향합니다. `CT1`(전류)은 정상 구간에서 5A 미만으로 밀집해 있으나 `Warning(2)`·`Danger(3)` 구간에서 최대 `201.34A`에 달하는 고전류 스파이크가 집중 발생하여, 전류 이상치를 제거하지 않고 유지해야 하는 타당성을 입증합니다.
 
 ### 5-3. 센서·열화상·환경 변수 상관관계 히트맵
-![상관계수 히트맵](./03_correlation_heatmap.png)
+![상관계수 히트맵](./figures/03_correlation_heatmap.png)
 - **핵심 해석**: 타겟 `state`와 가장 높은 선형 상관을 보이는 변수는 `ir_temp_max`(**0.82**)와 `NTC`(**0.79**)이며, 전류 채널(`CT2`: 0.38, `CT1`: 0.35)이 뒤를 잇습니다. 반면 외부 온도(`ex_temperature`: -0.05) 등은 단독 상관이 낮아, 외기 온도를 보정한 순수 발열량 파생변수(`temp_diff_ext`) 설계의 근거가 되었습니다. 또한 미세먼지(`PM10`, `PM2.5`, `PM1.0`) 간에는 `0.99`의 강한 다중공선성이 존재합니다.
 
 ### 5-4. XGBoost 오차행렬 및 XAI 변수 중요도 (Top 10)
-![XGBoost 오차행렬 및 변수 중요도](./04_model_xai_results.png)
+![XGBoost 오차행렬 및 변수 중요도](./figures/04_model_xai_results.png)
 - **핵심 해석 (좌측 Confusion Matrix)**: Valid 12,394건 중 실제 `3:Danger` **990건**에 대해 **956건**을 정확히 `Danger`로 예측하고, 나머지 **34건**도 바로 인접 단계인 `2:Warning`으로만 분류하여 **치명적 미탐(Danger → Normal/Caution) 0건**을 달성했습니다. 실제 `2:Warning` 역시 `0:Normal` 오분류가 **0건**입니다.
 - **핵심 해석 (우측 Feature Importance)**: 도메인 파생변수인 `temp_diff_ext`(외기 대비 발열 온도차)가 1위, `CT_max`(4채널 최대 전류)가 2위, `CT_sum`(전류 합계)이 5위를 차지하며 **Top 5 변수 중 3개가 피처 엔지니어링의 산물**임을 입증했습니다.
 
 ### 5-5. 정상 vs 위험 설비 `120×160` 열화상 복원 비교
-![열화상 정상 대비 위험 비교](./05_thermal_image_comparison.png)
+![열화상 정상 대비 위험 비교](./figures/05_thermal_image_comparison.png)
 - **핵심 해석**: `.bin` 파일을 표준 `.npy` 로더(`np.load`)로 정확히 복원한 결과, 정상(`State 0`) 설비는 `38.19°C ~ 44.66°C`로 균일한 반면 위험(`State 3`) 설비는 `39.53°C ~ 95.75°C`로 기판·구동부 영역에 뚜렷한 국부 핫스팟이 형성됨을 확인했습니다. 복원된 최고 온도는 JSON 메타데이터의 `ir_temp_max`(`44.66°C`, `95.75°C`)와 100% 일치합니다.
 
 ---
@@ -114,41 +114,50 @@ flowchart LR
 
 ### 프로젝트 폴더 구조
 ```text
-├── 01_data_parsing.ipynb             # AI-Hub 라벨링 JSON 일괄 파싱 및 CSV 생성
-├── 02_eda_and_modeling.ipynb         # EDA, 도메인 파생변수(24피처), ML/DL 비교 및 XAI
-├── 03_multimodal_fusion.ipynb        # .bin 열화상 복원 트러블슈팅 및 CNN+MLP 융합 모델
-├── xgboost_agv_oht_model.json        # [제출 모델 1] 정형 24피처 1위 XGBoost 가중치 (Acc 94.91%, 치명적 미탐 0건)
-├── multimodal_cnn_mlp_model.h5       # [제출 모델 2] 120×160 열화상 CNN + 24피처 MLP 융합 가중치 (Danger Recall 98.77%)
-├── 01_class_distribution.png         # Train/Valid 클래스 분포 시각화
-├── 02_sensor_boxplot.png             # 상태별 ir_temp_max, NTC, CT1 박스플롯
-├── 03_correlation_heatmap.png        # 13개 수치형 변수 Pearson 상관계수 히트맵
-├── 04_model_xai_results.png          # XGBoost 오차행렬 및 Top 10 변수 중요도
-├── 05_thermal_image_comparison.png   # 정상(44.66°C) vs 위험(95.75°C) 열화상 비교
-├── README.md                                 # 프로젝트 요약 및 포트폴리오 문서
-├── PROJECT_REPORT.md                         # 공모전 제출 및 발표용 상세 기술 보고서
-├── 대전 전략사업 AI 공모전 제출.pdf          # 공모전 공식 양식 4페이지 이내 최종 결과보고서 (PDF)
-├── 결과보고서_최종제출용_오창현.docx         # 공모전 최종 결과보고서 원본 (DOCX)
-├── AGV_OHT_예지보전_공모전_발표자료_final.pptx # 공모전 최종 발표 슬라이드 (11장, 16:9, ABCDE+QR 연계)
-├── .gitignore                                # 대용량 원본 데이터·캐시·임시파일 제외 설정
+├── README.md                                        # 프로젝트 개요, 성능 비교, 시각화 및 빠른 추론 가이드
+├── PROJECT_REPORT.md                                # 공모전 제출 및 발표용 상세 기술 보고서
+├── .gitignore                                       # 대용량 원본 데이터·캐시 제외 (제출 모델 2종 예외 허용)
+├── .gitattributes                                   # 텍스트 파일 LF 개행 정규화 설정
 │
-├── [원본 데이터셋 - Git 업로드 제외]
-│   ├── Training/                     # 01.원천데이터(TS_*.zip 303개), 02.라벨링데이터(TL_*.zip 303개)
-│   ├── Validation/                   # 01.원천데이터(VS_*.zip 38개), 02.라벨링데이터(VL_*.zip 38개)
-│   ├── Other/                        # Other.zip (학습/검증 미사용)
-│   ├── train_sensor.csv              # 파싱된 학습용 정형 데이터 (99,476건)
-│   └── valid_sensor.csv              # 파싱된 검증용 정형 데이터 (12,394건)
+├── notebooks/                                       # 데이터 파싱 · EDA/정형 모델링 · 멀티모달 융합 노트북
+│   ├── 01_data_parsing.ipynb                        # AI-Hub 라벨링 JSON 일괄 파싱 및 CSV 생성
+│   ├── 02_eda_and_modeling.ipynb                    # EDA, 도메인 파생변수(24피처), ML/DL 비교 및 XAI
+│   └── 03_multimodal_fusion.ipynb                   # .bin 열화상 복원 트러블슈팅 및 CNN+MLP 융합 모델
+│
+├── models/                                          # 학습 완료 공모전 제출 모델 가중치 (2종)
+│   ├── xgboost_agv_oht_model.json                   # [제출 모델 1] 정형 24피처 1위 XGBoost 가중치 (Acc 94.91%, 치명적 미탐 0건)
+│   └── multimodal_cnn_mlp_model.h5                  # [제출 모델 2] 120×160 열화상 CNN + 24피처 MLP 융합 가중치 (Danger Recall 98.77%)
+│
+├── figures/                                         # EDA · XAI · 열화상 복원 검증 시각화 (5종)
+│   ├── 01_class_distribution.png                    # Train/Valid 클래스 분포 시각화
+│   ├── 02_sensor_boxplot.png                        # 상태별 ir_temp_max, NTC, CT1 박스플롯
+│   ├── 03_correlation_heatmap.png                   # 13개 수치형 변수 Pearson 상관계수 히트맵
+│   ├── 04_model_xai_results.png                     # XGBoost 오차행렬 및 Top 10 변수 중요도
+│   └── 05_thermal_image_comparison.png              # 정상(44.66°C) vs 위험(95.75°C) 열화상 비교
+│
+├── docs/                                            # 공모전 최종 제출 보고서 및 발표자료
+│   ├── 대전 전략사업 AI 공모전 제출.pdf             # 공모전 공식 양식 4페이지 이내 최종 결과보고서 (PDF)
+│   ├── 결과보고서_최종제출용_오창현.docx            # 공모전 최종 결과보고서 원본 (DOCX)
+│   └── AGV_OHT_예지보전_공모전_발표자료_final.pptx  # 공모전 최종 발표 슬라이드 (11장, 16:9, ABCDE+QR 연계)
+│
+├── [원본 데이터셋 - .gitignore 제외]
+│   ├── Training/                                    # 01.원천데이터(TS_*.zip 303개), 02.라벨링데이터(TL_*.zip 303개)
+│   ├── Validation/                                  # 01.원천데이터(VS_*.zip 38개), 02.라벨링데이터(VL_*.zip 38개)
+│   ├── Other/                                       # Other.zip (학습/검증 미사용)
+│   ├── train_sensor.csv                             # 파싱된 학습용 정형 데이터 (99,476건)
+│   └── valid_sensor.csv                             # 파싱된 검증용 정형 데이터 (12,394건)
 ```
 
 ### 최종 제출 산출물 및 모델 가중치 안내
 - **학습 완료 AI 모델 가중치 (2종)**
-  - `xgboost_agv_oht_model.json` (`3,778,020 bytes`): 정형 24피처 기반 1위 XGBoost 모델 가중치 (Valid 12,394건 Acc `94.91%`, Macro F1 `0.9392(+20.25%p)`, 치명적 미탐 `0건`)
-  - `multimodal_cnn_mlp_model.h5` (`499,928 bytes`): `120×160` 열화상 CNN + 24피처 MLP Late Fusion 모델 가중치 (노트북 기준 `Danger Recall 98.77%` / 재학습 검증 `98.15%`)
+  - [`models/xgboost_agv_oht_model.json`](./models/xgboost_agv_oht_model.json) (`3,778,020 bytes`): 정형 24피처 기반 1위 XGBoost 모델 가중치 (Valid 12,394건 Acc `94.91%`, Macro F1 `0.9392(+20.25%p)`, 치명적 미탐 `0건`)
+  - [`models/multimodal_cnn_mlp_model.h5`](./models/multimodal_cnn_mlp_model.h5) (`499,928 bytes`): `120×160` 열화상 CNN + 24피처 MLP Late Fusion 모델 가중치 (노트북 기준 `Danger Recall 98.77%` / 재학습 검증 `98.15%`)
 - **공모전 최종 제출 문서 및 발표자료**
-  - `대전 전략사업 AI 공모전 제출.pdf` (편집 원본: `결과보고서_최종제출용_오창현.docx`): 공모전 공식 양식 4페이지 이내 최종 결과보고서
-  - `AGV_OHT_예지보전_공모전_발표자료_final.pptx`: 대전 전략산업 ABCDE+QR 연계 최종 발표자료 (11장, 16:9)
+  - [`docs/대전 전략사업 AI 공모전 제출.pdf`](./docs/대전%20전략사업%20AI%20공모전%20제출.pdf) (편집 원본: [`docs/결과보고서_최종제출용_오창현.docx`](./docs/결과보고서_최종제출용_오창현.docx)): 공모전 공식 양식 4페이지 이내 최종 결과보고서
+  - [`docs/AGV_OHT_예지보전_공모전_발표자료_final.pptx`](./docs/AGV_OHT_예지보전_공모전_발표자료_final.pptx): 대전 전략산업 ABCDE+QR 연계 최종 발표자료 (11장, 16:9)
 
 ### 빠른 시작: 저장된 모델 즉시 추론 (Quick Start / Inference)
-별도의 재학습 없이 저장된 가중치(`xgboost_agv_oht_model.json`, `multimodal_cnn_mlp_model.h5`)를 즉시 로드하여 추론 테스트를 수행할 수 있습니다.
+별도의 재학습 없이 `models/`에 저장된 가중치(`xgboost_agv_oht_model.json`, `multimodal_cnn_mlp_model.h5`)를 즉시 로드하여 추론 테스트를 수행할 수 있습니다. *(저장소 루트 경로에서 실행)*
 
 ```python
 import numpy as np
@@ -157,7 +166,7 @@ import xgboost as xgb
 from sklearn.preprocessing import StandardScaler
 from tensorflow.keras.models import load_model
 
-# 1. 정형 24피처 생성 및 Train-only 스케일링 준비 (02_eda_and_modeling.ipynb 기준)
+# 1. 정형 24피처 생성 및 Train-only 스케일링 준비 (notebooks/02_eda_and_modeling.ipynb 기준)
 def make_24_features(df, fit_cols=None):
     data = df.drop(columns=["device_id", "img_name", "zip_path"], errors="ignore").copy()
     data["temp_diff_ext"] = data["ir_temp_max"] - data["ex_temperature"]
@@ -180,18 +189,18 @@ X_va_sc = scaler.transform(X_va)
 
 # 2. [Stage 1] XGBoost 가중치 로드 및 즉시 추론
 booster = xgb.Booster()
-booster.load_model("xgboost_agv_oht_model.json")
+booster.load_model("models/xgboost_agv_oht_model.json")
 xgb_preds = booster.predict(xgb.DMatrix(X_va_sc[:5])).argmax(axis=1)
 print("Stage 1 XGBoost 예측 상태(0~3):", xgb_preds)
 
 # 3. [Stage 2] CNN + MLP 멀티모달 가중치 로드 및 추론 (열화상 120×160 + 정형 24피처)
-mm_model = load_model("multimodal_cnn_mlp_model.h5")
+mm_model = load_model("models/multimodal_cnn_mlp_model.h5")
 sample_thermal = np.zeros((5, 120, 160, 1), dtype=np.float32)  # 실제 추론 시 np.clip(arr, 0, 150)/150.0 입력
 mm_probs = mm_model.predict([sample_thermal, X_va_sc[:5]], verbose=0)
 print("Stage 2 CNN+MLP 예측 상태(0~3):", mm_probs.argmax(axis=1))
 ```
 
-> **데이터셋 제외 안내**: `Training/`, `Validation/`, `Other/` 폴더의 원천·라벨링 ZIP 파일 및 파싱된 대용량 CSV(`train_sensor.csv`, `valid_sensor.csv`)는 AI-Hub 데이터 이용 정책 및 용량 제한으로 인해 버전 관리 저장소에는 포함하지 않습니다. 재현 시 AI-Hub에서 데이터셋을 내려받아 프로젝트 루트에 배치한 뒤 `01_data_parsing.ipynb`부터 순차 실행하시기 바랍니다.
+> **데이터셋 제외 및 노트북 실행 경로 안내**: `Training/`, `Validation/`, `Other/` 폴더의 원천·라벨링 ZIP 파일 및 파싱된 대용량 CSV(`train_sensor.csv`, `valid_sensor.csv`)는 AI-Hub 데이터 이용 정책 및 용량 제한으로 인해 버전 관리 저장소에는 포함하지 않습니다. 재현 시 AI-Hub에서 데이터셋을 내려받아 저장소 루트에 배치한 뒤, **저장소 루트를 작업 디렉터리(CWD)로 설정**하여 `notebooks/01_data_parsing.ipynb`부터 순차 실행하시기 바랍니다.
 
 
 ---
